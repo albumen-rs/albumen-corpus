@@ -1,0 +1,9 @@
+License notes for albumen-corpus.
+
+The manifest (manifest.csv) and the scripts in scripts/ are dedicated to the
+public domain under CC0 1.0 Universal:
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Each photograph listed in the manifest keeps its own license, as recorded in
+the `license` column of its row. Photographs are not covered by CC0, are not
+committed to this repository, and are downloaded at the user's own choice.
