@@ -3,14 +3,18 @@
 #
 # Usage: fetch-corpus.sh [manifest.csv] [output-dir]
 #
-# Placeholder-grade: it has only been exercised with a tiny synthetic
-# manifest. Extend it (parallel downloads, resume, CSV quoting) when the
-# manifest grows.
+# Downloads run one at a time with a pause between them, and a failed
+# download is retried with a growing delay: the sources throttle or
+# refuse clients without a User-Agent, and 34 files back to back are
+# enough to trip a rate limit. Still sequential and from scratch (no
+# resume); add parallelism and partial-file resume only if a corpus
+# refresh ever needs them.
 
 set -euo pipefail
 
 manifest="${1:-manifest.csv}"
 outdir="${2:-photos}"
+ua="albumen-corpus-fetch/1.0 (https://github.com/albumen-rs/albumen-corpus)"
 
 usage() {
   echo "usage: $0 [manifest.csv] [output-dir]" >&2
@@ -64,11 +68,23 @@ while IFS= read -r line || [ -n "$line" ]; do
   dest="$outdir/$filename"
   part="$tmp/$filename.part"
 
-  if ! curl --fail --silent --show-error --location --output "$part" "$url"; then
-    echo "FAIL  $filename: download failed"
+  # Three attempts; a rate limit answers 429 and wants a pause, not a
+  # hammer. The delays are the same in both fetch scripts.
+  downloaded=""
+  for delay in 0 5 15; do
+    [ "$delay" -gt 0 ] && sleep "$delay"
+    if curl --fail --silent --show-error --location --user-agent "$ua" \
+        --output "$part" "$url"; then
+      downloaded="yes"
+      break
+    fi
+  done
+  if [ -z "$downloaded" ]; then
+    echo "FAIL  $filename: download failed after 3 attempts"
     failed=$((failed + 1))
     continue
   fi
+  sleep 1
 
   actual_hash="$(b3sum "$part" | awk '{print $1}')"
   actual_size="$(wc -c < "$part" | tr -d '[:space:]')"
