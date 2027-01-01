@@ -49,15 +49,20 @@ Fields may not contain commas or quotes. Empty lines and lines starting with
 
 ## Contents
 
-34 rows over 32 distinct photographs, about 153 MB fetched: 21 JPEG
-(0.15–7.0 MB, with two recorded duplicates for dedupe benchmarks), 5 WebP,
-3 PNG, 3 TIFF (one a 37 MB scan) and 2 GIF. The photographs come from
-Wikimedia Commons: public-domain NASA, NOAA and U.S. Fish & Wildlife
-imagery, CC0 and CC-BY photographs of landscapes, flowers and insects, and
-CC0 artwork scans. Camera JPEGs carry their make and model in `notes`.
+45 rows over 43 distinct photographs, about 230 MB fetched: 22 JPEG
+(0.15–8.2 MB, with two recorded duplicates for dedupe benchmarks), 4 WebP,
+14 PNG (0.3–21.9 MB: artwork scans, cutouts with an alpha channel, an SEM
+image, and a file that carries camera EXIF inside the PNG), 3 TIFF (one a
+37 MB scan) and 2 GIF. The photographs come from Wikimedia Commons:
+public-domain NASA, NOAA and U.S. Fish & Wildlife imagery, CC0 and CC-BY
+photographs of landscapes, flowers and insects, and public-domain and CC0
+artwork scans. Camera JPEGs carry their make and model in `notes`.
 
 Rule 2 (no GPS) is met by selection, not by stripping: a row is only added
-when the file at its `source_url` carries no GPS metadata. The fetch
+when the file at its `source_url` carries no GPS metadata. The check runs
+on every format, not only JPEG: a WebP from the first round carried GPS
+coordinates in its EXIF chunk and was removed, which is why a row can leave
+the manifest as well as join it. The fetch
 scripts verify the manifest hash against the download, so a locally
 stripped file could never be described by the same row as its unstripped
 original.
