@@ -2,8 +2,12 @@
 .Synopsis
    Downloads the corpus described by a manifest and verifies every file.
 .Description
-   Placeholder-grade: only exercised with a tiny synthetic manifest. Extend it
-   (parallel downloads, resume, CSV quoting) when the manifest grows.
+   Downloads run one at a time with a pause between them, and a failed
+   download is retried with a growing delay: the sources throttle or
+   refuse clients without a User-Agent, and 34 files back to back are
+   enough to trip a rate limit. Still sequential and from scratch (no
+   resume); add parallelism and partial-file resume only if a corpus
+   refresh ever needs them.
 .Parameter Manifest
    Path to the manifest. Defaults to manifest.csv next to this repository.
 .Parameter OutputDir
@@ -13,9 +17,21 @@
 #>
 [CmdletBinding()]
 param(
-    [string] $Manifest = (Join-Path (Split-Path -Parent $PSScriptRoot) 'manifest.csv'),
+    [string] $Manifest,
     [string] $OutputDir = 'photos'
 )
+
+# $PSScriptRoot is empty when the script is run through powershell -File
+# from elsewhere, so fall back to the working directory like the .sh does.
+if (-not $Manifest) {
+    $Manifest = if ($PSScriptRoot) {
+        Join-Path (Split-Path -Parent $PSScriptRoot) 'manifest.csv'
+    } else {
+        'manifest.csv'
+    }
+}
+
+$ua = 'albumen-corpus-fetch/1.0 (https://github.com/albumen-rs/albumen-corpus)'
 
 $ErrorActionPreference = 'Stop'
 
@@ -68,13 +84,23 @@ try {
         $dest = Join-Path $OutputDir $filename
         $part = Join-Path $tmp "$filename.part"
 
-        try {
-            Invoke-WebRequest -Uri $url -OutFile $part -UseBasicParsing
-        } catch {
-            Write-Host "FAIL  $filename download failed"
+        # Three attempts; a rate limit answers 429 and wants a pause, not
+        # a hammer. The delays are the same in both fetch scripts.
+        $downloaded = $false
+        foreach ($delaySeconds in 0, 5, 15) {
+            if ($delaySeconds -gt 0) { Start-Sleep -Seconds $delaySeconds }
+            try {
+                Invoke-WebRequest -Uri $url -OutFile $part -UseBasicParsing -UserAgent $ua
+                $downloaded = $true
+                break
+            } catch { }
+        }
+        if (-not $downloaded) {
+            Write-Host "FAIL  $filename download failed after 3 attempts"
             $failed++
             continue
         }
+        Start-Sleep -Seconds 1
 
         $actualHash = ((& b3sum $part) -split '\s+')[0]
         $actualSize = (Get-Item -LiteralPath $part).Length

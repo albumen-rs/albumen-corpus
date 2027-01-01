@@ -47,6 +47,21 @@ filename, source_url, license, author, blake3, size, format, notes
 Fields may not contain commas or quotes. Empty lines and lines starting with
 `#` are ignored.
 
+## Contents
+
+34 rows over 32 distinct photographs, about 153 MB fetched: 21 JPEG
+(0.15–7.0 MB, with two recorded duplicates for dedupe benchmarks), 5 WebP,
+3 PNG, 3 TIFF (one a 37 MB scan) and 2 GIF. The photographs come from
+Wikimedia Commons: public-domain NASA, NOAA and U.S. Fish & Wildlife
+imagery, CC0 and CC-BY photographs of landscapes, flowers and insects, and
+CC0 artwork scans. Camera JPEGs carry their make and model in `notes`.
+
+Rule 2 (no GPS) is met by selection, not by stripping: a row is only added
+when the file at its `source_url` carries no GPS metadata. The fetch
+scripts verify the manifest hash against the download, so a locally
+stripped file could never be described by the same row as its unstripped
+original.
+
 ## Fetching
 
 Requires [`b3sum`](https://github.com/BLAKE3/BLAKE3) on `PATH`.
@@ -58,7 +73,10 @@ scripts/fetch-corpus.ps1                   # Windows, into .\photos
 
 Both scripts read the manifest, download each file, check its BLAKE3 hash
 and size against the manifest, and keep only files that match. A mismatch is
-reported and the file is deleted.
+reported and the file is deleted. Downloads run one at a time with a pause
+between them and a failed download is retried three times with a growing
+delay, because the sources rate-limit clients that hammer them or that send
+no User-Agent.
 
 ## License
 
